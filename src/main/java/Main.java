@@ -100,13 +100,15 @@ public class Main {
                 pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                 pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
 
+                pb1.redirectOutput(ProcessBuilder.Redirect.PIPE);
+                pb2.redirectInput(ProcessBuilder.Redirect.PIPE);
+
                 Process p1 = pb1.start();
                 Process p2 = pb2.start();
 
                 Thread transferThread = new Thread(() -> {
-                    try {
-                        p1.getInputStream().transferTo(p2.getOutputStream());
-                        p2.getOutputStream().close();
+                    try (var in = p1.getInputStream(); var out = p2.getOutputStream()) {
+                        in.transferTo(out);
                     } catch (Exception e) {
                     }
                 });
