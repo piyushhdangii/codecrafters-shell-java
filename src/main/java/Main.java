@@ -21,13 +21,23 @@ public class Main {
             else if (input.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
             }
+            else if (input.startsWith("cd ")) {
+                String targetPath = input.substring(3).trim();
+                File targetDir = new File(targetPath);
+                
+                if (targetDir.exists() && targetDir.isDirectory()) {
+                    System.setProperty("user.dir", targetDir.getAbsolutePath());
+                } else {
+                    System.out.println("cd: " + targetPath + ": No such file or directory");
+                }
+            }
             else if (input.startsWith("echo ")) {
                 System.out.println(input.substring(5));
             } 
             else if (input.startsWith("type ")) {
                 String commandToCheck = input.substring(5);
                 
-                if (commandToCheck.equals("echo") || commandToCheck.equals("exit") || commandToCheck.equals("type") || commandToCheck.equals("pwd")) {
+                if (commandToCheck.equals("echo") || commandToCheck.equals("exit") || commandToCheck.equals("type") || commandToCheck.equals("pwd") || commandToCheck.equals("cd")) {
                     System.out.println(commandToCheck + " is a shell builtin");
                 } else {
                     String pathDir = getPathCommand(commandToCheck);
@@ -51,6 +61,7 @@ public class Main {
                     }
                     
                     ProcessBuilder pb = new ProcessBuilder(commandArgs);
+                    pb.directory(new File(System.getProperty("user.dir")));
                     pb.inheritIO(); 
                     Process process = pb.start();
                     process.waitFor();
