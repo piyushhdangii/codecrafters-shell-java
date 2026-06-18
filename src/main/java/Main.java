@@ -8,8 +8,16 @@ public class Main {
         
         while(true){
         System.out.print("$ ");
+
+        if (!sc.hasNextLine()) {
+            break; 
+        }
+
         String input = sc.nextLine();
+
         System.out.print(input + ": command not found");
         }
+
+        sc.close();
     }
 }
