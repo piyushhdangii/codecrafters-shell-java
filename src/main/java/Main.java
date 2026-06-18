@@ -132,7 +132,7 @@ public class Main {
             } 
             else if (command.equals("jobs")) {
                 for (Job job : backgroundJobs) {
-                    System.out.println("[" + job.id + "] " + job.pid + " " + job.status + " " + job.command + " &");
+                    System.out.println("[" + job.id + "] " + job.pid + " " + job.status + " " + job.command);
                 }
             }
             else if (command.equals("pwd")) {
@@ -231,7 +231,6 @@ public class Main {
                         System.setOut(originalOut);
                         long pid = process.pid();
                         
-                        // Construct the clean representation string for jobs command
                         StringBuilder fullCmd = new StringBuilder();
                         for (int i = 0; i < commandParts.size(); i++) {
                             fullCmd.append(commandParts.get(i));
