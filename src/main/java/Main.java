@@ -29,6 +29,7 @@ public class Main {
             int redirectIndex = -1;
             int redirectErrIndex = -1;
             boolean shouldAppend = false;
+            boolean shouldAppendErr = false;
 
             for (int i = 0; i < inputParts.size(); i++) {
                 String part = inputParts.get(i);
@@ -50,6 +51,14 @@ public class Main {
                     if (i + 1 < inputParts.size()) {
                         redirectErrFile = inputParts.get(i + 1);
                         redirectErrIndex = i;
+                        shouldAppendErr = false;
+                        break;
+                    }
+                } else if (part.equals("2>>")) {
+                    if (i + 1 < inputParts.size()) {
+                        redirectErrFile = inputParts.get(i + 1);
+                        redirectErrIndex = i;
+                        shouldAppendErr = true;
                         break;
                     }
                 }
@@ -175,7 +184,11 @@ public class Main {
                         if (!file.isAbsolute()) {
                             file = new File(System.getProperty("user.dir"), redirectErrFile);
                         }
-                        pb.redirectError(ProcessBuilder.Redirect.to(file));
+                        if (shouldAppendErr) {
+                            pb.redirectError(ProcessBuilder.Redirect.appendTo(file));
+                        } else {
+                            pb.redirectError(ProcessBuilder.Redirect.to(file));
+                        }
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     } else {
                         pb.inheritIO();
