@@ -6,6 +6,23 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
+    static class Job {
+        int id;
+        long pid;
+        String command;
+        String status;
+
+        Job(int id, long pid, String command, String status) {
+            this.id = id;
+            this.pid = pid;
+            this.command = command;
+            this.status = status;
+        }
+    }
+
+    private static final List<Job> backgroundJobs = new ArrayList<>();
+    private static int nextJobId = 1;
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         PrintStream originalOut = System.out;
@@ -114,7 +131,9 @@ public class Main {
                 break;
             } 
             else if (command.equals("jobs")) {
-                // Background job management tracked globally comes in a future step
+                for (Job job : backgroundJobs) {
+                    System.out.println("[" + job.id + "] " + job.pid + " " + job.status + " " + job.command + " &");
+                }
             }
             else if (command.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
@@ -210,7 +229,18 @@ public class Main {
                     Process process = pb.start();
                     if (isBackground) {
                         System.setOut(originalOut);
-                        System.out.println("[1] " + process.pid());
+                        long pid = process.pid();
+                        
+                        // Construct the clean representation string for jobs command
+                        StringBuilder fullCmd = new StringBuilder();
+                        for (int i = 0; i < commandParts.size(); i++) {
+                            fullCmd.append(commandParts.get(i));
+                            if (i < commandParts.size() - 1) fullCmd.append(" ");
+                        }
+
+                        backgroundJobs.add(new Job(nextJobId, pid, fullCmd.toString(), "Running"));
+                        System.out.println("[" + nextJobId + "] " + pid);
+                        nextJobId++;
                     } else {
                         process.waitFor();
                     }
