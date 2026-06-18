@@ -21,7 +21,6 @@ public class Main {
     }
 
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
-    private static int nextJobId = 1;
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
@@ -271,7 +270,23 @@ public class Main {
                     Process process = pb.start();
                     if (isBackground) {
                         System.setOut(originalOut);
-                        System.out.println("[" + nextJobId + "] " + process.pid());
+                        
+                        int assignedJobId = 1;
+                        while (true) {
+                            boolean idInUse = false;
+                            for (BackgroundJob job : activeJobs) {
+                                if (job.id == assignedJobId) {
+                                    idInUse = true;
+                                    break;
+                                }
+                            }
+                            if (!idInUse) {
+                                break;
+                            }
+                            assignedJobId++;
+                        }
+                        
+                        System.out.println("[" + assignedJobId + "] " + process.pid());
                         
                         StringBuilder fullCmd = new StringBuilder();
                         for (int i = 0; i < commandParts.size(); i++) {
@@ -279,8 +294,7 @@ public class Main {
                             if (i < commandParts.size() - 1) fullCmd.append(" ");
                         }
                         
-                        activeJobs.add(new BackgroundJob(nextJobId, process.pid(), fullCmd.toString(), process));
-                        nextJobId++;
+                        activeJobs.add(new BackgroundJob(assignedJobId, process.pid(), fullCmd.toString(), process));
                     } else {
                         process.waitFor();
                     }
