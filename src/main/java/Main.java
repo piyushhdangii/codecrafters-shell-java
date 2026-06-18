@@ -25,9 +25,18 @@ public class Main {
                 String targetPath = input.substring(3).trim();
                 File targetDir = new File(targetPath);
                 
-                if (targetDir.exists() && targetDir.isDirectory()) {
-                    System.setProperty("user.dir", targetDir.getAbsolutePath());
-                } else {
+                if (!targetDir.isAbsolute()) {
+                    targetDir = new File(System.getProperty("user.dir"), targetPath);
+                }
+                
+                try {
+                    targetDir = targetDir.getCanonicalFile();
+                    if (targetDir.exists() && targetDir.isDirectory()) {
+                        System.setProperty("user.dir", targetDir.getAbsolutePath());
+                    } else {
+                        System.out.println("cd: " + targetPath + ": No such file or directory");
+                    }
+                } catch (Exception e) {
                     System.out.println("cd: " + targetPath + ": No such file or directory");
                 }
             }
