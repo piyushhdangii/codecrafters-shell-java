@@ -36,6 +36,12 @@ public class Main {
                 continue;
             }
 
+            // Save original command minus trailing '&' if it exists for the jobs display
+            String jobCommandString = input;
+            if (jobCommandString.endsWith("&")) {
+                jobCommandString = jobCommandString.substring(0, jobCommandString.length() - 1).trim();
+            }
+
             List<String> inputParts = parseArguments(input);
             if (inputParts.isEmpty()) {
                 continue;
@@ -230,14 +236,8 @@ public class Main {
                     if (isBackground) {
                         System.setOut(originalOut);
                         long pid = process.pid();
-                        
-                        StringBuilder fullCmd = new StringBuilder();
-                        for (int i = 0; i < commandParts.size(); i++) {
-                            fullCmd.append(commandParts.get(i));
-                            if (i < commandParts.size() - 1) fullCmd.append(" ");
-                        }
 
-                        backgroundJobs.add(new Job(nextJobId, pid, fullCmd.toString(), "Running"));
+                        backgroundJobs.add(new Job(nextJobId, pid, jobCommandString, "Running"));
                         System.out.println("[" + nextJobId + "] " + pid);
                         nextJobId++;
                     } else {
