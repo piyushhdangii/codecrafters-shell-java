@@ -1,3 +1,5 @@
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -75,7 +77,7 @@ public class Main {
                 continue;
             }
 
-            // --- Pipeline Parsing Stage ---
+            // --- Robust Pipeline Parsing ---
             List<List<String>> pipelineCommands = new ArrayList<>();
             List<String> currentCmd = new ArrayList<>();
             for (String part : inputParts) {
@@ -102,91 +104,66 @@ public class Main {
     }
 
     private static void executePipeline(List<List<String>> commands, PrintStream originalOut, InputStream originalIn) throws Exception {
-        int numCommands = commands.size();
-        List<Thread> threads = new ArrayList<>();
-        
-        java.io.PipedOutputStream[] pos = new java.io.PipedOutputStream[numCommands - 1];
-        java.io.PipedInputStream[] pis = new java.io.PipedInputStream[numCommands - 1];
-        
-        for (int i = 0; i < numCommands - 1; i++) {
-            pos[i] = new java.io.PipedOutputStream();
-            pis[i] = new java.io.PipedInputStream(pos[i]);
-        }
+        byte[] currentInputBytes = new byte[0];
 
-        for (int i = 0; i < numCommands; i++) {
-            final int index = i;
+        for (int i = 0; i < commands.size(); i++) {
             List<String> cmdParts = commands.get(i);
-            
-            // Fixed stream mapping offsets
-            final InputStream cmdIn = (index == 0) ? originalIn : pis[index - 1];
-            final OutputStream cmdOut = (index == numCommands - 1) ? originalOut : pos[index];
+            String command = cmdParts.get(0);
+            boolean isLast = (i == commands.size() - 1);
 
-            Thread t = new Thread(() -> {
-                try {
-                    String command = cmdParts.get(0);
-                    if (isBuiltin(command)) {
-                        PrintStream ps = new PrintStream(cmdOut, true);
-                        executeBuiltin(cmdParts, ps, cmdIn);
-                        ps.flush();
+            ByteArrayOutputStream segmentOut = new ByteArrayOutputStream();
+            PrintStream psOut = isLast ? originalOut : new PrintStream(segmentOut, true);
+
+            if (isBuiltin(command)) {
+                // Execute Built-in sequentially
+                executeBuiltin(cmdParts, psOut, new ByteArrayInputStream(currentInputBytes));
+                psOut.flush();
+            } else {
+                // Execute External Binary safely
+                String exePath = getPathCommand(command);
+                if (exePath == null) {
+                    System.err.println(command + ": command not found");
+                } else {
+                    cmdParts.set(0, exePath);
+                    ProcessBuilder pb = new ProcessBuilder(cmdParts);
+                    pb.directory(new File(System.getProperty("user.dir")));
+
+                    if (isLast) {
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                    Process p = pb.start();
+
+                    // Safely write the previous pipe sequence's bytes into process stdin
+                    if (currentInputBytes.length > 0) {
+                        try (OutputStream os = p.getOutputStream()) {
+                            os.write(currentInputBytes);
+                            os.flush();
+                        }
                     } else {
-                        String exePath = getPathCommand(command);
-                        if (exePath == null) {
-                            System.err.println(command + ": command not found");
-                        } else {
-                            cmdParts.set(0, exePath);
-                            ProcessBuilder pb = new ProcessBuilder(cmdParts);
-                            pb.directory(new File(System.getProperty("user.dir")));
-                            
-                            Process p = pb.start();
-                            
-                            Thread inThread = null;
-                            if (index > 0) {
-                                inThread = transferStream(cmdIn, p.getOutputStream());
-                            } else {
-                                p.getOutputStream().close();
+                        p.getOutputStream().close();
+                    }
+
+                    // If it's not the last command, capture its output into memory buffer
+                    if (!isLast) {
+                        try (InputStream is = p.getInputStream()) {
+                            byte[] buffer = new byte[1024];
+                            int read;
+                            while ((read = is.read(buffer)) != -1) {
+                                segmentOut.write(buffer, 0, read);
                             }
-                            
-                            Thread outThread = transferStream(p.getInputStream(), cmdOut);
-                            Thread errThread = transferStream(p.getErrorStream(), System.err);
-                            
-                            p.waitFor();
-                            if (inThread != null) inThread.join();
-                            outThread.join();
-                            errThread.join();
                         }
                     }
-                } catch (Exception e) {
-                    // Fail structurally
-                } finally {
-                    try {
-                        if (index < numCommands - 1) {
-                            pos[index].close();
-                        }
-                    } catch (Exception ignored) {}
-                }
-            });
-            threads.add(t);
-            t.start();
-        }
 
-        for (Thread t : threads) {
-            t.join();
-        }
-    }
-
-    private static Thread transferStream(InputStream in, OutputStream out) {
-        Thread t = new Thread(() -> {
-            try (in) {
-                byte[] buffer = new byte[1024];
-                int read;
-                while ((read = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, read);
-                    out.flush();
+                    p.waitFor();
                 }
-            } catch (Exception ignored) {}
-        });
-        t.start();
-        return t;
+            }
+
+            if (!isLast) {
+                currentInputBytes = segmentOut.toByteArray();
+            }
+        }
     }
 
     private static boolean isBuiltin(String command) {
