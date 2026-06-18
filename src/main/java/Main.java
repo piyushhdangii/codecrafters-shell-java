@@ -24,6 +24,16 @@ public class Main {
                 continue;
             }
 
+            boolean isBackground = false;
+            if (inputParts.get(inputParts.size() - 1).equals("&")) {
+                isBackground = true;
+                inputParts.remove(inputParts.size() - 1);
+            }
+
+            if (inputParts.isEmpty()) {
+                continue;
+            }
+
             String redirectFile = null;
             String redirectErrFile = null;
             int redirectIndex = -1;
@@ -104,7 +114,7 @@ public class Main {
                 break;
             } 
             else if (command.equals("jobs")) {
-                // Empty implementation for now as required by this stage
+                // Background job management tracked globally comes in a future step
             }
             else if (command.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
@@ -198,7 +208,12 @@ public class Main {
                     }
                     
                     Process process = pb.start();
-                    process.waitFor();
+                    if (isBackground) {
+                        System.setOut(originalOut);
+                        System.out.println("[1] " + process.pid());
+                    } else {
+                        process.waitFor();
+                    }
                 } else {
                     System.setOut(originalOut);
                     System.out.println(command + ": command not found");
