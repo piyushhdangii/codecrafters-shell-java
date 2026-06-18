@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
-    // 1. Create a class to hold background job info
+    // Class to hold background job info
     static class BackgroundJob {
         int id;
         long pid;
@@ -19,7 +19,7 @@ public class Main {
         }
     }
 
-    // List to keep track of active background jobs
+    // Track active background jobs sequentially
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static int nextJobId = 1;
 
@@ -132,12 +132,22 @@ public class Main {
                 break;
             } 
             else if (command.equals("jobs")) {
-                // 2. Implement the format exactly as requested by the tester
                 System.setOut(originalOut);
-                for (BackgroundJob job : activeJobs) {
-                    // String.format("%-24s", "Running") pads it to 24 characters total width
+                int totalJobs = activeJobs.size();
+                
+                for (int i = 0; i < totalJobs; i++) {
+                    BackgroundJob job = activeJobs.get(i);
+                    String marker = " "; // Default marker for older jobs
+                    
+                    if (i == totalJobs - 1) {
+                        marker = "+"; // Most recent job
+                    } else if (i == totalJobs - 2) {
+                        marker = "-"; // Second most recent job
+                    }
+                    
+                    // Format "Running" to be left-aligned and padded up to 24 characters
                     String statusFormatted = String.format("%-24s", "Running");
-                    System.out.println("[" + job.id + "]+  " + statusFormatted + job.command + " &");
+                    System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command + " &");
                 }
             }
             else if (command.equals("pwd")) {
@@ -236,7 +246,7 @@ public class Main {
                         System.setOut(originalOut);
                         System.out.println("[" + nextJobId + "] " + process.pid());
                         
-                        // 3. Store the full command string for tracking output
+                        // Reconstruct the exact user execution command string
                         StringBuilder fullCmd = new StringBuilder();
                         for (int i = 0; i < commandParts.size(); i++) {
                             fullCmd.append(commandParts.get(i));
