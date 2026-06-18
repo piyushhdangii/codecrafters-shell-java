@@ -138,6 +138,45 @@ public class Main {
 
                 String[] pipelineCommands = command.split("\\|");
 
+                String[] lastCmd =
+                        parseCommand(pipelineCommands[pipelineCommands.length - 1].trim());
+
+                // Handle builtin: type
+                if (lastCmd[0].equals("type")) {
+
+                    String cmd = lastCmd[1];
+
+                    if (cmd.equals("echo") ||
+                            cmd.equals("exit") ||
+                            cmd.equals("type") ||
+                            cmd.equals("pwd") ||
+                            cmd.equals("cd") ||
+                            cmd.equals("jobs")) {
+
+                        System.out.println(cmd + " is a shell builtin");
+
+                    } else {
+
+                        boolean found = false;
+
+                        for (String dir : System.getenv("PATH").split(File.pathSeparator)) {
+
+                            File file = new File(dir, cmd);
+
+                            if (file.exists() && file.canExecute()) {
+                                System.out.println(cmd + " is " + file.getAbsolutePath());
+                                found = true;
+                                break;
+                            }
+                        }
+
+                        if (!found)
+                            System.out.println(cmd + ": not found");
+                    }
+
+                    continue;
+                }
+
                 List<ProcessBuilder> builders = new ArrayList<>();
 
                 for (String cmd : pipelineCommands) {
@@ -149,10 +188,6 @@ public class Main {
 
                     builders.add(pb);
                 }
-
-                // Last process output should be available to shell
-                builders.get(builders.size() - 1)
-                        .redirectOutput(ProcessBuilder.Redirect.PIPE);
 
                 List<Process> pipeline =
                         ProcessBuilder.startPipeline(builders);
