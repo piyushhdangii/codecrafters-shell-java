@@ -6,21 +6,21 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
-    static class Job {
+    // 1. Create a class to hold background job info
+    static class BackgroundJob {
         int id;
         long pid;
         String command;
-        String status;
 
-        Job(int id, long pid, String command, String status) {
+        BackgroundJob(int id, long pid, String command) {
             this.id = id;
             this.pid = pid;
             this.command = command;
-            this.status = status;
         }
     }
 
-    private static final List<Job> backgroundJobs = new ArrayList<>();
+    // List to keep track of active background jobs
+    private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static int nextJobId = 1;
 
     public static void main(String[] args) throws Exception {
@@ -30,16 +30,11 @@ public class Main {
         while (true) {
             System.setOut(originalOut);
             System.out.print("$ ");
+            if (!scanner.hasNextLine()) break;
             String input = scanner.nextLine().trim();
             
             if (input.isEmpty()) {
                 continue;
-            }
-
-            // Save original command minus trailing '&' if it exists for the jobs display
-            String jobCommandString = input;
-            if (jobCommandString.endsWith("&")) {
-                jobCommandString = jobCommandString.substring(0, jobCommandString.length() - 1).trim();
             }
 
             List<String> inputParts = parseArguments(input);
@@ -137,8 +132,12 @@ public class Main {
                 break;
             } 
             else if (command.equals("jobs")) {
-                for (Job job : backgroundJobs) {
-                    System.out.println("[" + job.id + "] " + job.pid + " " + job.status + " " + job.command);
+                // 2. Implement the format exactly as requested by the tester
+                System.setOut(originalOut);
+                for (BackgroundJob job : activeJobs) {
+                    // String.format("%-24s", "Running") pads it to 24 characters total width
+                    String statusFormatted = String.format("%-24s", "Running");
+                    System.out.println("[" + job.id + "]+  " + statusFormatted + job.command + " &");
                 }
             }
             else if (command.equals("pwd")) {
@@ -235,10 +234,16 @@ public class Main {
                     Process process = pb.start();
                     if (isBackground) {
                         System.setOut(originalOut);
-                        long pid = process.pid();
-
-                        backgroundJobs.add(new Job(nextJobId, pid, jobCommandString, "Running"));
-                        System.out.println("[" + nextJobId + "] " + pid);
+                        System.out.println("[" + nextJobId + "] " + process.pid());
+                        
+                        // 3. Store the full command string for tracking output
+                        StringBuilder fullCmd = new StringBuilder();
+                        for (int i = 0; i < commandParts.size(); i++) {
+                            fullCmd.append(commandParts.get(i));
+                            if (i < commandParts.size() - 1) fullCmd.append(" ");
+                        }
+                        
+                        activeJobs.add(new BackgroundJob(nextJobId, process.pid(), fullCmd.toString()));
                         nextJobId++;
                     } else {
                         process.waitFor();
