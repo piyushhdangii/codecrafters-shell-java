@@ -23,6 +23,13 @@ public class Main {
             }
             else if (input.startsWith("cd ")) {
                 String targetPath = input.substring(3).trim();
+                
+                if (targetPath.equals("~")) {
+                    targetPath = System.getenv("HOME");
+                } else if (targetPath.startsWith("~/")) {
+                    targetPath = System.getenv("HOME") + targetPath.substring(1);
+                }
+                
                 File targetDir = new File(targetPath);
                 
                 if (!targetDir.isAbsolute()) {
@@ -34,10 +41,10 @@ public class Main {
                     if (targetDir.exists() && targetDir.isDirectory()) {
                         System.setProperty("user.dir", targetDir.getAbsolutePath());
                     } else {
-                        System.out.println("cd: " + targetPath + ": No such file or directory");
+                        System.out.println("cd: " + input.substring(3).trim() + ": No such file or directory");
                     }
                 } catch (Exception e) {
-                    System.out.println("cd: " + targetPath + ": No such file or directory");
+                    System.out.println("cd: " + input.substring(3).trim() + ": No such file or directory");
                 }
             }
             else if (input.startsWith("echo ")) {
