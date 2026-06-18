@@ -29,6 +29,26 @@ public class Main {
 
         while (true) {
             System.setOut(originalOut);
+            
+            int checkJobsCount = activeJobs.size();
+            List<BackgroundJob> reapedJobs = new ArrayList<>();
+            for (int i = 0; i < checkJobsCount; i++) {
+                BackgroundJob job = activeJobs.get(i);
+                if (!job.process.isAlive()) {
+                    String marker = " ";
+                    if (i == checkJobsCount - 1) {
+                        marker = "+";
+                    } else if (i == checkJobsCount - 2) {
+                        marker = "-";
+                    }
+                    String statusFormatted = String.format("%-24s", "Done");
+                    System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command);
+                    reapedJobs.add(job);
+                }
+            }
+            activeJobs.removeAll(reapedJobs);
+
+            System.setOut(originalOut);
             System.out.print("$ ");
             if (!scanner.hasNextLine()) break;
             String input = scanner.nextLine().trim();
