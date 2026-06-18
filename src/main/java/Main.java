@@ -134,71 +134,86 @@ public class Main {
             String command = scanner.nextLine();
             if (command.equals("exit")) {
                 break;
-            } else if (command.contains("|")) {
+            }else if (command.contains("|")) {
+                // Split the entire command by all pipe symbols
+                String[] pipeStages = command.split("\\|");
+                List<ProcessBuilder> builders = new ArrayList<>();
+                boolean containsBuiltin = false;
+                
+                // Construct ProcessBuilder for each stage
+                for (String stage : pipeStages) {
+                    String[] tokens = parseCommand(stage.trim());
+                    if (tokens.length == 0) continue;
 
-                String[] pipelineCommands = command.split("\\|");
-
-                String[] lastCmd =
-                        parseCommand(pipelineCommands[pipelineCommands.length - 1].trim());
-
-                // Handle builtin: type
-                if (lastCmd[0].equals("type")) {
-
-                    String cmd = lastCmd[1];
-
-                    if (cmd.equals("echo") ||
-                            cmd.equals("exit") ||
-                            cmd.equals("type") ||
-                            cmd.equals("pwd") ||
-                            cmd.equals("cd") ||
-                            cmd.equals("jobs")) {
-
-                        System.out.println(cmd + " is a shell builtin");
-
-                    } else {
-
-                        boolean found = false;
-
-                        for (String dir : System.getenv("PATH").split(File.pathSeparator)) {
-
-                            File file = new File(dir, cmd);
-
-                            if (file.exists() && file.canExecute()) {
-                                System.out.println(cmd + " is " + file.getAbsolutePath());
-                                found = true;
-                                break;
-                            }
-                        }
-
-                        if (!found)
-                            System.out.println(cmd + ": not found");
+                    // Check if any stage contains builtins (which ProcessBuilder cannot directly execute)
+                    String cmdName = tokens[0];
+                    if (cmdName.equals("echo") || cmdName.equals("exit") || cmdName.equals("type") || 
+                        cmdName.equals("pwd") || cmdName.equals("cd") || cmdName.equals("jobs")) {
+                        containsBuiltin = true;
                     }
 
-                    continue;
-                }
-
-                List<ProcessBuilder> builders = new ArrayList<>();
-
-                for (String cmd : pipelineCommands) {
-
-                    String[] parts = parseCommand(cmd.trim());
-
-                    ProcessBuilder pb = new ProcessBuilder(parts);
+                    ProcessBuilder pb = new ProcessBuilder(tokens);
                     pb.directory(new File(currentDirectory));
-
                     builders.add(pb);
                 }
 
-                List<Process> pipeline =
-                        ProcessBuilder.startPipeline(builders);
+                // Fallback to legacy single-pipe builtin handler if builtins are detected
+                if (containsBuiltin && pipeStages.length == 2) {
+                    String[] left = parseCommand(pipeStages[0].trim());
+                    String[] right = parseCommand(pipeStages[1].trim());
 
-                Process lastProcess =
-                        pipeline.get(pipeline.size() - 1);
+                    if (left[0].equals("echo")) {
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 1; i < left.length; i++) {
+                            if (i > 1) sb.append(" ");
+                            sb.append(left[i]);
+                        }
+                        ProcessBuilder pb = new ProcessBuilder(right);
+                        pb.directory(new File(currentDirectory));
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        Process p = pb.start();
+                        p.getOutputStream().write((sb.toString() + "\n").getBytes());
+                        p.getOutputStream().close();
+                        p.getInputStream().transferTo(System.out);
+                        p.waitFor();
+                        continue;
+                    }
 
-                lastProcess.getInputStream().transferTo(System.out);
+                    if (right[0].equals("type")) {
+                        String cmd = right[1];
+                        if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || 
+                            cmd.equals("pwd") || cmd.equals("cd") || cmd.equals("jobs")) {
+                            System.out.println(cmd + " is a shell builtin");
+                        } else {
+                            boolean found = false;
+                            for (String dir : System.getenv("PATH").split(File.pathSeparator)) {
+                                File file = new File(dir, cmd);
+                                if (file.exists() && file.canExecute()) {
+                                    System.out.println(cmd + " is " + file.getAbsolutePath());
+                                    found = true;
+                                    break;
+                                }
+                            }
+                            if (!found) System.out.println(cmd + ": not found");
+                        }
+                        continue;
+                    }
+                }
 
-                lastProcess.waitFor();
+                // Multi-command or purely external command pipeline execution
+                if (!builders.isEmpty()) {
+                    // Start the entire chain using Java's native pipeline mechanism
+                    List<Process> pipeline = ProcessBuilder.startPipeline(builders);
+                    
+                    // The last process in the pipeline writes to our shell's stdout
+                    Process lastProcess = pipeline.get(pipeline.size() - 1);
+                    lastProcess.getInputStream().transferTo(System.out);
 
+                    // Wait for all processes in the pipeline to finish execution
+                    for (Process p : pipeline) {
+                        p.waitFor();
+                    }
+                }
                 continue;
             }
             else if (command.startsWith("echo ")) {
