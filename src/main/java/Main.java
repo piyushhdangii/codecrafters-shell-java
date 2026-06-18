@@ -103,10 +103,17 @@ public class Main {
                 Process p1 = pb1.start();
                 Process p2 = pb2.start();
 
-                p1.getInputStream().transferTo(p2.getOutputStream());
-                p2.getOutputStream().close();
+                Thread transferThread = new Thread(() -> {
+                    try {
+                        p1.getInputStream().transferTo(p2.getOutputStream());
+                        p2.getOutputStream().close();
+                    } catch (Exception e) {
+                    }
+                });
+                transferThread.start();
 
                 p1.waitFor();
+                transferThread.join();
                 p2.waitFor();
                 continue;
             }
