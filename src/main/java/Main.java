@@ -55,10 +55,23 @@ public class Main {
                 if (!file.isAbsolute()) {
                     file = new File(System.getProperty("user.dir"), redirectFile);
                 }
+                if (file.getParentFile() != null) {
+                    file.getParentFile().mkdirs();
+                }
                 fileOut = new PrintStream(new FileOutputStream(file, false));
                 System.setOut(fileOut);
             } else if (redirectErrIndex != -1) {
                 commandParts = new ArrayList<>(inputParts.subList(0, redirectErrIndex));
+                File file = new File(redirectErrFile);
+                if (!file.isAbsolute()) {
+                    file = new File(System.getProperty("user.dir"), redirectErrFile);
+                }
+                if (file.getParentFile() != null) {
+                    file.getParentFile().mkdirs();
+                }
+                if (!file.exists()) {
+                    file.createNewFile();
+                }
             }
 
             if (commandParts.isEmpty()) {
