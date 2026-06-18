@@ -61,65 +61,6 @@ public class Main {
                 continue;
             }
 
-            int pipeIndex = -1;
-            for (int i = 0; i < inputParts.size(); i++) {
-                if (inputParts.get(i).equals("|")) {
-                    pipeIndex = i;
-                    break;
-                }
-            }
-
-            if (pipeIndex != -1) {
-                List<String> firstCommandParts = new ArrayList<>(inputParts.subList(0, pipeIndex));
-                List<String> secondCommandParts = new ArrayList<>(inputParts.subList(pipeIndex + 1, inputParts.size()));
-
-                if (firstCommandParts.isEmpty() || secondCommandParts.isEmpty()) {
-                    continue;
-                }
-
-                String exec1 = getPathCommand(firstCommandParts.get(0));
-                String exec2 = getPathCommand(secondCommandParts.get(0));
-
-                if (exec1 == null) {
-                    System.out.println(firstCommandParts.get(0) + ": command not found");
-                    continue;
-                }
-                if (exec2 == null) {
-                    System.out.println(secondCommandParts.get(0) + ": command not found");
-                    continue;
-                }
-
-                ProcessBuilder pb1 = new ProcessBuilder(firstCommandParts);
-                ProcessBuilder pb2 = new ProcessBuilder(secondCommandParts);
-
-                pb1.directory(new File(System.getProperty("user.dir")));
-                pb2.directory(new File(System.getProperty("user.dir")));
-
-                pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
-                pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
-
-                pb1.redirectOutput(ProcessBuilder.Redirect.PIPE);
-                pb2.redirectInput(ProcessBuilder.Redirect.PIPE);
-
-                Process p1 = pb1.start();
-                Process p2 = pb2.start();
-
-                Thread transferThread = new Thread(() -> {
-                    try (var in = p1.getInputStream(); var out = p2.getOutputStream()) {
-                        in.transferTo(out);
-                    } catch (Exception e) {
-                    }
-                });
-                transferThread.start();
-
-                p1.waitFor();
-                transferThread.join();
-                p2.waitFor();
-                continue;
-            }
-
             boolean isBackground = false;
             if (inputParts.get(inputParts.size() - 1).equals("&")) {
                 isBackground = true;
@@ -129,6 +70,44 @@ public class Main {
             if (inputParts.isEmpty()) {
                 continue;
             }
+
+            // --- Pipeline Handling ---
+            int pipeIndex = -1;
+            for (int i = 0; i < inputParts.size(); i++) {
+                if (inputParts.get(i).equals("|")) {
+                    pipeIndex = i;
+                    break;
+                }
+            }
+
+            if (pipeIndex != -1) {
+                List<String> cmd1Parts = new ArrayList<>(inputParts.subList(0, pipeIndex));
+                List<String> cmd2Parts = new ArrayList<>(inputParts.subList(pipeIndex + 1, inputParts.size()));
+
+                if (!cmd1Parts.isEmpty() && !cmd2Parts.isEmpty()) {
+                    ProcessBuilder pb1 = new ProcessBuilder(cmd1Parts);
+                    ProcessBuilder pb2 = new ProcessBuilder(cmd2Parts);
+
+                    pb1.directory(new File(System.getProperty("user.dir")));
+                    pb2.directory(new File(System.getProperty("user.dir")));
+
+                    // Setup IO inheritance for the boundaries of the pipeline
+                    pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                    try {
+                        List<Process> pipeline = ProcessBuilder.startPipeline(List.of(pb1, pb2));
+                        // Wait for the final process in the chain to finish execution
+                        pipeline.get(pipeline.size() - 1).waitFor();
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                }
+                continue;
+            }
+            // -------------------------
 
             String redirectFile = null;
             String redirectErrFile = null;
