@@ -6,20 +6,20 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
-    // Class to hold background job info
     static class BackgroundJob {
         int id;
         long pid;
         String command;
+        Process process;
 
-        BackgroundJob(int id, long pid, String command) {
+        BackgroundJob(int id, long pid, String command, Process process) {
             this.id = id;
             this.pid = pid;
             this.command = command;
+            this.process = process;
         }
     }
 
-    // Track active background jobs sequentially
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static int nextJobId = 1;
 
@@ -134,21 +134,28 @@ public class Main {
             else if (command.equals("jobs")) {
                 System.setOut(originalOut);
                 int totalJobs = activeJobs.size();
+                List<BackgroundJob> toRemove = new ArrayList<>();
                 
                 for (int i = 0; i < totalJobs; i++) {
                     BackgroundJob job = activeJobs.get(i);
-                    String marker = " "; // Default marker for older jobs
+                    String marker = " ";
                     
                     if (i == totalJobs - 1) {
-                        marker = "+"; // Most recent job
+                        marker = "+";
                     } else if (i == totalJobs - 2) {
-                        marker = "-"; // Second most recent job
+                        marker = "-";
                     }
                     
-                    // Format "Running" to be left-aligned and padded up to 24 characters
-                    String statusFormatted = String.format("%-24s", "Running");
-                    System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command + " &");
+                    if (!job.process.isAlive()) {
+                        String statusFormatted = String.format("%-24s", "Done");
+                        System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command);
+                        toRemove.add(job);
+                    } else {
+                        String statusFormatted = String.format("%-24s", "Running");
+                        System.out.println("[" + job.id + "]" + marker + "  " + statusFormatted + job.command + " &");
+                    }
                 }
+                activeJobs.removeAll(toRemove);
             }
             else if (command.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
@@ -246,14 +253,13 @@ public class Main {
                         System.setOut(originalOut);
                         System.out.println("[" + nextJobId + "] " + process.pid());
                         
-                        // Reconstruct the exact user execution command string
                         StringBuilder fullCmd = new StringBuilder();
                         for (int i = 0; i < commandParts.size(); i++) {
                             fullCmd.append(commandParts.get(i));
                             if (i < commandParts.size() - 1) fullCmd.append(" ");
                         }
                         
-                        activeJobs.add(new BackgroundJob(nextJobId, process.pid(), fullCmd.toString()));
+                        activeJobs.add(new BackgroundJob(nextJobId, process.pid(), fullCmd.toString(), process));
                         nextJobId++;
                     } else {
                         process.waitFor();
