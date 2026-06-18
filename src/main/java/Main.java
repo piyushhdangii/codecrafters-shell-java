@@ -103,6 +103,9 @@ public class Main {
                 if (fileOut != null) fileOut.close();
                 break;
             } 
+            else if (command.equals("jobs")) {
+                // Empty implementation for now as required by this stage
+            }
             else if (command.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
             }
@@ -150,7 +153,7 @@ public class Main {
                 }
                 String commandToCheck = commandParts.get(1);
                 
-                if (commandToCheck.equals("echo") || commandToCheck.equals("exit") || commandToCheck.equals("type") || commandToCheck.equals("pwd") || commandToCheck.equals("cd")) {
+                if (commandToCheck.equals("echo") || commandToCheck.equals("exit") || commandToCheck.equals("type") || commandToCheck.equals("pwd") || commandToCheck.equals("cd") || commandToCheck.equals("jobs")) {
                     System.out.println(commandToCheck + " is a shell builtin");
                 } else {
                     String pathDir = getPathCommand(commandToCheck);
