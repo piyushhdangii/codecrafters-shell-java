@@ -61,6 +61,56 @@ public class Main {
                 continue;
             }
 
+            int pipeIndex = -1;
+            for (int i = 0; i < inputParts.size(); i++) {
+                if (inputParts.get(i).equals("|")) {
+                    pipeIndex = i;
+                    break;
+                }
+            }
+
+            if (pipeIndex != -1) {
+                List<String> firstCommandParts = new ArrayList<>(inputParts.subList(0, pipeIndex));
+                List<String> secondCommandParts = new ArrayList<>(inputParts.subList(pipeIndex + 1, inputParts.size()));
+
+                if (firstCommandParts.isEmpty() || secondCommandParts.isEmpty()) {
+                    continue;
+                }
+
+                String exec1 = getPathCommand(firstCommandParts.get(0));
+                String exec2 = getPathCommand(secondCommandParts.get(0));
+
+                if (exec1 == null) {
+                    System.out.println(firstCommandParts.get(0) + ": command not found");
+                    continue;
+                }
+                if (exec2 == null) {
+                    System.out.println(secondCommandParts.get(0) + ": command not found");
+                    continue;
+                }
+
+                ProcessBuilder pb1 = new ProcessBuilder(firstCommandParts);
+                ProcessBuilder pb2 = new ProcessBuilder(secondCommandParts);
+
+                pb1.directory(new File(System.getProperty("user.dir")));
+                pb2.directory(new File(System.getProperty("user.dir")));
+
+                pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                Process p1 = pb1.start();
+                Process p2 = pb2.start();
+
+                p1.getInputStream().transferTo(p2.getOutputStream());
+                p2.getOutputStream().close();
+
+                p1.waitFor();
+                p2.waitFor();
+                continue;
+            }
+
             boolean isBackground = false;
             if (inputParts.get(inputParts.size() - 1).equals("&")) {
                 isBackground = true;
