@@ -18,13 +18,16 @@ public class Main {
             if (input.equals("exit")) {
                 break;
             } 
+            else if (input.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
+            }
             else if (input.startsWith("echo ")) {
                 System.out.println(input.substring(5));
             } 
             else if (input.startsWith("type ")) {
                 String commandToCheck = input.substring(5);
                 
-                if (commandToCheck.equals("echo") || commandToCheck.equals("exit") || commandToCheck.equals("type")) {
+                if (commandToCheck.equals("echo") || commandToCheck.equals("exit") || commandToCheck.equals("type") || commandToCheck.equals("pwd")) {
                     System.out.println(commandToCheck + " is a shell builtin");
                 } else {
                     String pathDir = getPathCommand(commandToCheck);
@@ -38,27 +41,26 @@ public class Main {
             else {
                 String[] inputParts = input.split(" ");
                 String command = inputParts[0];
-                
                 String executablePath = getPathCommand(command);
                 
                 if (executablePath != null) {
                     List<String> commandArgs = new ArrayList<>();
-                    commandArgs.add(command); 
+                    commandArgs.add(command);
                     for (int i = 1; i < inputParts.length; i++) {
                         commandArgs.add(inputParts[i]);
                     }
                     
-                   
                     ProcessBuilder pb = new ProcessBuilder(commandArgs);
                     pb.inheritIO(); 
                     Process process = pb.start();
-                    process.waitFor(); 
+                    process.waitFor();
                 } else {
                     System.out.println(input + ": command not found");
                 }
             }
         }
     }
+
     private static String getPathCommand(String command) {
         String pathEnv = System.getenv("PATH");
         if (pathEnv != null) {
