@@ -71,7 +71,7 @@ public class Main {
                 continue;
             }
 
-            // --- Pipeline Handling ---
+            // --- Fixed Pipeline Handling ---
             int pipeIndex = -1;
             for (int i = 0; i < inputParts.size(); i++) {
                 if (inputParts.get(i).equals("|")) {
@@ -85,29 +85,42 @@ public class Main {
                 List<String> cmd2Parts = new ArrayList<>(inputParts.subList(pipeIndex + 1, inputParts.size()));
 
                 if (!cmd1Parts.isEmpty() && !cmd2Parts.isEmpty()) {
-                    ProcessBuilder pb1 = new ProcessBuilder(cmd1Parts);
-                    ProcessBuilder pb2 = new ProcessBuilder(cmd2Parts);
+                    // Resolve absolute paths for the executables using your helper method
+                    String exe1 = getPathCommand(cmd1Parts.get(0));
+                    String exe2 = getPathCommand(cmd2Parts.get(0));
 
-                    pb1.directory(new File(System.getProperty("user.dir")));
-                    pb2.directory(new File(System.getProperty("user.dir")));
+                    if (exe1 != null && exe2 != null) {
+                        cmd1Parts.set(0, exe1);
+                        cmd2Parts.set(0, exe2);
 
-                    // Setup IO inheritance for the boundaries of the pipeline
-                    pb1.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                    pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                    pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        ProcessBuilder pb1 = new ProcessBuilder(cmd1Parts);
+                        ProcessBuilder pb2 = new ProcessBuilder(cmd2Parts);
 
-                    try {
-                        List<Process> pipeline = ProcessBuilder.startPipeline(List.of(pb1, pb2));
-                        // Wait for the final process in the chain to finish execution
-                        pipeline.get(pipeline.size() - 1).waitFor();
-                    } catch (Exception e) {
-                        e.printStackTrace();
+                        pb1.directory(new File(System.getProperty("user.dir")));
+                        pb2.directory(new File(System.getProperty("user.dir")));
+
+                        // Direct stderr to the parent terminal so error tracking works cleanly
+                        pb1.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                        try {
+                            List<Process> pipeline = ProcessBuilder.startPipeline(List.of(pb1, pb2));
+                            // Wait for the final process in the pipeline to terminate
+                            pipeline.get(pipeline.size() - 1).waitFor();
+                        } catch (Exception e) {
+                            System.setOut(originalOut);
+                            e.printStackTrace();
+                        }
+                    } else {
+                        System.setOut(originalOut);
+                        if (exe1 == null) System.out.println(cmd1Parts.get(0) + ": command not found");
+                        else System.out.println(cmd2Parts.get(0) + ": command not found");
                     }
                 }
                 continue;
             }
-            // -------------------------
+            // --------------------------------
 
             String redirectFile = null;
             String redirectErrFile = null;
