@@ -1,4 +1,6 @@
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -7,8 +9,12 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            String input = scanner.nextLine();
+            String input = scanner.nextLine().trim();
             
+            if (input.isEmpty()) {
+                continue;
+            }
+
             if (input.equals("exit")) {
                 break;
             } 
@@ -21,30 +27,49 @@ public class Main {
                 if (commandToCheck.equals("echo") || commandToCheck.equals("exit") || commandToCheck.equals("type")) {
                     System.out.println(commandToCheck + " is a shell builtin");
                 } else {
-                    String pathEnv = System.getenv("PATH");
-                    boolean found = false;
-                    
-                    if (pathEnv != null) {
-                        String[] directories = pathEnv.split(File.pathSeparator);
-                        
-                        for (String dir : directories) {
-                            File file = new File(dir, commandToCheck);
-                            if (file.exists() && file.canExecute()) {
-                                System.out.println(commandToCheck + " is " + file.getAbsolutePath());
-                                found = true;
-                                break; 
-                            }
-                        }
-                    }
-                    
-                    if (!found) {
+                    String pathDir = getPathCommand(commandToCheck);
+                    if (pathDir != null) {
+                        System.out.println(commandToCheck + " is " + pathDir);
+                    } else {
                         System.out.println(commandToCheck + ": not found");
                     }
                 }
             } 
             else {
-                System.out.println(input + ": command not found");
+                String[] inputParts = input.split(" ");
+                String command = inputParts[0];
+                
+                String executablePath = getPathCommand(command);
+                
+                if (executablePath != null) {
+                    List<String> commandArgs = new ArrayList<>();
+                    commandArgs.add(command); 
+                    for (int i = 1; i < inputParts.length; i++) {
+                        commandArgs.add(inputParts[i]);
+                    }
+                    
+                   
+                    ProcessBuilder pb = new ProcessBuilder(commandArgs);
+                    pb.inheritIO(); 
+                    Process process = pb.start();
+                    process.waitFor(); 
+                } else {
+                    System.out.println(input + ": command not found");
+                }
             }
         }
+    }
+    private static String getPathCommand(String command) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv != null) {
+            String[] directories = pathEnv.split(File.pathSeparator);
+            for (String dir : directories) {
+                File file = new File(dir, command);
+                if (file.exists() && file.canExecute()) {
+                    return file.getAbsolutePath();
+                }
+            }
+        }
+        return null;
     }
 }
