@@ -8,7 +8,8 @@ public class Main {
         
         while(true){
         System.out.print("$ ");
-
+        System.out.flush();
+        
         if (!sc.hasNextLine()) {
             break; 
         }
