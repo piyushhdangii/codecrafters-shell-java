@@ -93,12 +93,10 @@ public class Main {
             }
 
             if (pipelineCommands.size() > 1) {
-                // Execute Pipeline with Built-ins Support
                 executePipeline(pipelineCommands, originalOut, originalIn);
                 continue;
             }
 
-            // Fallback for single commands (includes redirections & background logic)
             handleSingleCommand(inputParts, originalOut, isBackground);
         }
     }
@@ -107,7 +105,6 @@ public class Main {
         int numCommands = commands.size();
         List<Thread> threads = new ArrayList<>();
         
-        // We use an array of pipes to connect stdout of command i to stdin of command i+1
         java.io.PipedOutputStream[] pos = new java.io.PipedOutputStream[numCommands - 1];
         java.io.PipedInputStream[] pis = new java.io.PipedInputStream[numCommands - 1];
         
@@ -120,20 +117,18 @@ public class Main {
             final int index = i;
             List<String> cmdParts = commands.get(i);
             
-            // Determine input and output streams for this specific segment
+            // Fixed stream mapping offsets
             final InputStream cmdIn = (index == 0) ? originalIn : pis[index - 1];
-            final OutputStream cmdOut = (index == numCommands - 1) ? originalOut : pos[index - 1];
+            final OutputStream cmdOut = (index == numCommands - 1) ? originalOut : pos[index];
 
             Thread t = new Thread(() -> {
                 try {
                     String command = cmdParts.get(0);
                     if (isBuiltin(command)) {
-                        // Capture and temporarily redirect System.out for built-ins running in this thread
                         PrintStream ps = new PrintStream(cmdOut, true);
                         executeBuiltin(cmdParts, ps, cmdIn);
                         ps.flush();
                     } else {
-                        // For system binaries, resolve path and start process
                         String exePath = getPathCommand(command);
                         if (exePath == null) {
                             System.err.println(command + ": command not found");
@@ -144,7 +139,6 @@ public class Main {
                             
                             Process p = pb.start();
                             
-                            // Forward inputs & outputs to/from external process safely
                             Thread inThread = null;
                             if (index > 0) {
                                 inThread = transferStream(cmdIn, p.getOutputStream());
@@ -162,7 +156,7 @@ public class Main {
                         }
                     }
                 } catch (Exception e) {
-                    // Fail silently or log error structurally
+                    // Fail structurally
                 } finally {
                     try {
                         if (index < numCommands - 1) {
@@ -175,7 +169,6 @@ public class Main {
             t.start();
         }
 
-        // Wait for all pipeline commands to complete execution
         for (Thread t : threads) {
             t.join();
         }
@@ -231,7 +224,6 @@ public class Main {
             out.println(System.getProperty("user.dir"));
         }
         else if (command.equals("cd")) {
-            // Built-in cd operations typically alter shell environment state
             String targetPath = commandParts.size() > 1 ? commandParts.get(1) : System.getenv("HOME");
             if (targetPath.equals("~")) targetPath = System.getenv("HOME");
             else if (targetPath.startsWith("~/")) targetPath = System.getenv("HOME") + targetPath.substring(1);
